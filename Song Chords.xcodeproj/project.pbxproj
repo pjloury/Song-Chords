@@ -6,8 +6,13 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		6070AC372E50FF9C0007D940 /* README.md in Resources */ = {isa = PBXBuildFile; fileRef = 6070AC362E50FF9C0007D940 /* README.md */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		6070A9E12E5048DA0007D940 /* Song Chords.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Song Chords.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		6070AC362E50FF9C0007D940 /* README.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = README.md; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -32,6 +37,7 @@
 		6070A9D82E5048DA0007D940 = {
 			isa = PBXGroup;
 			children = (
+				6070AC362E50FF9C0007D940 /* README.md */,
 				6070A9E32E5048DA0007D940 /* Song Chords */,
 				6070A9E22E5048DA0007D940 /* Products */,
 			);
@@ -109,6 +115,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				6070AC372E50FF9C0007D940 /* README.md in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

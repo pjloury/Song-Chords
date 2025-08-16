@@ -1,240 +1,134 @@
-# Song Chords - Advanced MIDI Piano Learning App
+## 🎵 **Song Chords - Advanced MIDI Piano Learning App**
 
-A comprehensive macOS application that transforms your MIDI keyboard into a powerful piano learning tool with real-time chord detection, progression practice, and AI-powered song search.
+A comprehensive macOS application that transforms your MIDI keyboard into an intelligent piano learning tool. Features real-time chord detection, AI-powered song search, chord progression practice, and now **favorites management** for quick access to your most-used progressions.
 
-## 🎹 **Core Features**
+### ✨ **Key Features**
 
-### **MIDI & Audio**
-- **Automatic MIDI Detection**: Auto-connects to MIDI devices on launch
-- **High-Quality Piano Sounds**: Real AIFF piano samples + synthetic fallback
-- **Polyphonic Playback**: Play multiple notes simultaneously
-- **Velocity Sensitivity**: Volume responds to how hard you press keys
-- **Real-time Audio**: Low-latency playback using AVAudioEngine
+#### **🎹 MIDI & Audio**
+- **Real-time MIDI Detection**: Connect any MIDI keyboard and get instant feedback
+- **High-Quality Audio**: Choose between synthetic tones or realistic piano samples
+- **Custom Sample Support**: Load your own AIFF/WAV piano samples with automatic note detection
+- **Polyphonic Playback**: Play multiple notes simultaneously with proper chord recognition
+- **Real-time Responsiveness**: Optimized audio engine prevents sound stacking and ensures immediate playback like a real piano
+- **Rapid Note Handling**: Advanced audio node management prevents delays when rapidly spamming keys
+- **Audio Quality**: Smooth volume transitions and proper note state tracking eliminate static pops and overlapping notes
+- **Immediate Note Stopping**: Notes stop playing instantly when keys are released, regardless of how rapidly they were tapped
+- **Aggressive Cleanup**: Force stops all audio players when no keys are pressed to prevent lingering sounds
 
-### **Chord Recognition**
-- **Advanced Chord Detection**: Identifies 50+ chord types (triads, 7ths, 9ths, 11ths, 13ths)
-- **Inversion Handling**: Recognizes chords regardless of note order
-- **Real-time Analysis**: Shows chord names and types as you play
-- **Smart Root Detection**: Uses music theory to determine primary chord names
+#### **🎯 Smart Chord Detection**
+- **Advanced Chord Recognition**: Identifies triads, 7ths, 9ths, 11ths, 13ths, and inversions
+- **Real-time Analysis**: Instantly detects chords as you play them
+- **Inversion Handling**: Recognizes chord inversions (e.g., A-C-E and C-E-A both as A minor)
+- **Smart Root Detection**: Automatically determines the most logical root note for complex voicings
 
-### **Practice Modes**
-- **Random Chord Progressions**: 20+ common pop song progressions
-- **Progression Practice**: Visual feedback with green/yellow highlighting
-- **Progress Tracking**: Shows which chords you've successfully played
-- **Roman Numeral Notation**: I-IV-V-vi format for music theory learning
+#### **🎼 Chord Progression Practice**
+- **20 Common Progressions**: Pre-loaded with popular pop, rock, jazz, and blues progressions
+- **Random Selection**: Practice with different progressions each time
+- **Visual Feedback**: Darker green background highlighting for completed chords, green background with golden border for currently playing
+- **Dual Notation**: Both letter format (C, G, Am, F) and numerical notation (I, V, vi, IV) always displayed
+- **Unified UI**: Both progression and performance modes show chord names, letter format, and numerical notation
+- **Performance Voicings**: Left-hand voicing suggestions and performance notes for advanced playing
+- **Melody Notes**: AI-generated melody suggestions displayed alongside chord progressions
+- **Improved Layout**: Proper spacing and container sizing to prevent clipping and ensure all elements are visible
+- **Clear Mode Selection**: Visual feedback shows which view mode (progression vs performance) is currently active
 
-### **AI-Powered Learning**
-- **OpenAI Song Search**: Find chords for any song using AI
-- **Random Song Selection**: 40+ popular songs automatically selected
-- **Structured Results**: Clean JSON parsing for reliable chord data
-- **Fast Response**: Optimized for quick song lookups
+#### **🤖 AI-Powered Song Search**
+- **OpenAI Integration**: Search for any song and get accurate chord progressions
+- **Performance Voicings**: Get left-hand voicing suggestions for authentic piano playing
+- **Melody Notes**: Display main melody notes alongside chord progressions
+- **Random Song Selection**: Let AI pick popular songs for practice
 
-### **User Experience**
-- **Side Menu Settings**: Clean main UI with collapsible settings
-- **Responsive Design**: Maintains consistent heights, no UI flickering
-- **Modern SwiftUI**: Native macOS interface with smooth animations
-- **Auto-save**: Remembers your OpenAI API key and preferences
+#### **⭐ NEW: Favorites Management**
+- **Star Toggle**: Click the ⭐ icon next to any chord progression name to add/remove from favorites
+- **Progression-Based**: Favorites are uniquely saved based on chord progression notation (e.g., "I-V-vi-IV"), not song names
+- **Song Names**: Each favorite shows which pop songs use that progression in parentheses
+- **Persistent Storage**: Favorites are automatically saved and restored between app sessions
+- **Quick Access**: View all favorites in the settings side menu
+- **Smart Organization**: Each favorite shows both letter notation (C - G - Am) and Roman numeral notation (I - V - vi)
+- **One-Click Practice**: Click any favorite to instantly load it for practice
 
-## 🚀 **Getting Started**
+#### **🎛️ Performance Modes**
+- **Progression View**: Traditional chord progression display with Roman numerals
+- **Performance View**: Left-hand voicing suggestions and performance notes
+- **Mode Switching**: Toggle between views with dedicated buttons
+- **Responsive Layout**: Adapts to window size with automatic wrapping
 
-### **Requirements**
-- macOS 15.0 or later
-- MIDI keyboard or controller
-- OpenAI API key (for song search feature)
+#### **🔧 Advanced Settings**
+- **MIDI Device Management**: Auto-connect, manual connection, and device status monitoring
+- **Audio Configuration**: Sample mode selection and audio engine status
+- **API Key Management**: Secure OpenAI API key storage and management
+- **Side Menu Access**: Hamburger menu for quick settings access
 
-### **Installation**
-1. Clone or download this repository
-2. Open `Song Chords.xcodeproj` in Xcode
-3. Build and run the project (⌘+R)
-4. Connect your MIDI keyboard
+### 🚀 **Getting Started**
 
-### **First Launch Setup**
-1. **MIDI Connection**: App auto-connects to your keyboard
-2. **OpenAI Key**: Click the hamburger menu (☰) → "OpenAI Key"
-3. **Enter your API key**: Get one from [OpenAI's website](https://platform.openai.com/)
-4. **Start Playing**: Press keys to hear piano sounds and see chord detection
+1. **Launch the App**: Open Song Chords and grant necessary permissions
+2. **Connect MIDI**: Your keyboard should auto-connect, or use the settings menu
+3. **Choose Practice Mode**: 
+   - Select a random progression
+   - Search for a specific song
+   - Use your favorites for quick access
+4. **Start Playing**: Press keys to see real-time chord detection
+5. **Practice Progressions**: Work through chord sequences with visual feedback
+6. **Build Your Favorites**: Star ⭐ your favorite progressions for quick access
 
-## 🎯 **How to Use**
+### 💾 **Favorites System**
 
-### **Basic Piano Playing**
-- **Connect MIDI**: Automatically detects and connects to your keyboard
-- **Play Notes**: Press keys to hear realistic piano sounds
-- **View Chords**: See active notes and detected chord names in real-time
-- **Velocity Control**: Harder key presses = louder volume
+The new favorites system makes it easy to build a personal library of chord progressions:
 
-### **Chord Progression Practice**
-1. **Choose Mode**: Click "Random Progression" or "Random Song"
-2. **Practice Chords**: Play the highlighted chord to advance
-3. **Visual Feedback**: 
-   - 🟢 **Green background**: Chord successfully played
-   - 🟡 **Yellow border**: Currently playing chord
-4. **Progress Tracking**: Watch as you complete each progression
+- **Adding Favorites**: Click the ⭐ icon next to any progression name (empty star = not favorited, filled star = favorited)
+- **Progression-Based**: Favorites are uniquely identified by their chord progression notation (e.g., "I-V-vi-IV"), allowing multiple songs with the same progression to share one favorite entry
+- **Viewing Favorites**: Open the side menu (☰) and scroll to the "Favorites" section
+- **Quick Selection**: Click any favorite to instantly load it for practice
+- **Smart Organization**: Each favorite shows the progression notation as the title, with chord letters and numbers as subtitles
+- **Automatic Persistence**: Favorites are saved automatically and restored when you relaunch the app
 
-### **Song Search with AI**
-1. **Enter Song Name**: Type any song title in the search bar
-2. **Press Enter**: Automatically searches using OpenAI
-3. **View Results**: See chord progression with note names
-4. **Practice**: Use the results for your own practice session
+### 🎵 **Sample Support**
 
-### **Sample Management**
-- **Real Piano Samples**: High-quality AIFF files from your `NoteFiles/` folder
-- **Synthetic Fallback**: Generated piano sounds if samples aren't available
-- **Format Support**: WAV, AIFF, MP3, M4A, FLAC
-- **Naming Convention**: `Piano.{velocity}.{note}.{octave}.aiff`
+The app supports multiple audio sample formats:
+- **Built-in Synthesis**: Clean, responsive sine wave tones
+- **Custom AIFF/WAV**: Load your own high-quality piano samples
+- **Automatic Detection**: Samples are automatically mapped to correct notes
+- **Performance Optimized**: 5-second sample loading for fast response
 
-## 🔧 **Technical Architecture**
+### 🔑 **OpenAI Integration**
 
-### **Core Components**
-- **MIDIManager**: Handles MIDI communication, audio synthesis, and chord analysis
-- **ContentView**: SwiftUI interface with side menu and practice modes
-- **Audio Engine**: AVAudioEngine with polyphonic playback and sample management
-- **Chord Detection**: Music theory-based algorithm for 50+ chord types
+- **Song Search**: Find chord progressions for any song
+- **Performance Guidance**: Get left-hand voicing suggestions
+- **Melody Information**: Display main melody notes
+- **Secure Storage**: API keys are stored securely in UserDefaults
 
-### **Audio System**
-- **Sample Library**: Dictionary mapping MIDI notes to audio buffers
-- **Real Samples**: AIFF files loaded from app bundle
-- **Synthetic Generation**: Mathematical synthesis with harmonics and envelopes
-- **Format Conversion**: Automatic conversion to target audio format
-- **Performance**: 5-second sample limit for optimal memory usage
+### 🛠️ **Technical Requirements**
 
-### **MIDI Implementation**
-- **Auto-connection**: Connects to first available device on launch
-- **Real-time Events**: Handles Note On/Off with velocity sensitivity
-- **Device Management**: Refresh and reconnect functionality
-- **Error Handling**: Graceful fallbacks for connection issues
+- **macOS 15.0+**: Modern macOS with SwiftUI support
+- **MIDI Keyboard**: Any USB or Bluetooth MIDI device
+- **Audio Output**: Built-in speakers or external audio interface
+- **Internet Connection**: Required for OpenAI song search
+- **Permissions**: MIDI, audio input/output, and network access
 
-### **AI Integration**
-- **OpenAI API**: GPT-3.5-turbo for song chord retrieval
-- **Structured Prompts**: JSON-formatted responses for reliability
-- **Error Handling**: Network error detection and user feedback
-- **API Key Management**: Secure storage in UserDefaults
+### 📱 **User Interface**
 
-## 📁 **Project Structure**
-```
-Song Chords/
-├── Song_ChordsApp.swift          # App entry point
-├── ContentView.swift             # Main UI with practice modes
-├── MIDIManager.swift             # Core MIDI, audio, and chord logic
-├── Song_Chords.entitlements      # MIDI, audio, and network permissions
-├── NoteFiles/                    # Your piano AIFF samples
-├── Assets.xcassets/              # App icons and visual assets
-└── README.md                     # This documentation
-```
+- **Modern SwiftUI**: Clean, responsive interface that adapts to window size
+- **Side Menu**: Accessible via hamburger button (☰) for settings and favorites
+- **Responsive Layout**: Automatically adjusts to different window sizes
+- **Visual Feedback**: Color-coded chord highlighting and status indicators
+- **Intuitive Controls**: Clear buttons and organized sections
 
-## 🎵 **Chord Detection Capabilities**
+### 🎯 **Perfect For**
 
-### **Triads**
-- **Major**: C, G, F, D, A, E, B
-- **Minor**: Am, Em, Dm, Bm, F#m, C#m, G#m
-- **Diminished**: Cdim, Ddim, Edim, F#dim
-- **Augmented**: Caug, Gaug, Faug
+- **Piano Students**: Learn chord progressions with visual feedback
+- **Songwriters**: Practice common progressions and explore new ones
+- **Musicians**: Develop muscle memory for chord shapes and transitions
+- **Teachers**: Demonstrate chord theory and progressions
+- **Hobbyists**: Enjoy playing piano with intelligent accompaniment
 
-### **Extended Chords**
-- **7ths**: Cmaj7, Dm7, G7, Fmaj7, Am7, Em7
-- **9ths**: Cmaj9, Dm9, G9, Fmaj9
-- **11ths**: Cmaj11, Dm11, G11
-- **13ths**: Cmaj13, Dm13, G13
+### 🔄 **Recent Updates**
 
-### **Inversions & Analysis**
-- **Root Position**: Standard chord voicings
-- **Inversions**: Recognizes chord variations
-- **Alternative Names**: Shows multiple interpretations
-- **Music Theory**: Proper root note detection
-
-## 🚨 **Troubleshooting**
-
-### **No Sound from MIDI Keyboard**
-- Check MIDI connection status in side menu
-- Verify audio permissions in System Preferences
-- Ensure samples are loaded (check audio status)
-- Try switching between real/synthetic samples
-
-### **MIDI Connection Issues**
-- Refresh MIDI devices in side menu
-- Check USB/Bluetooth connection
-- Restart the app after connecting keyboard
-- Verify device appears in Audio MIDI Setup
-
-### **OpenAI Search Not Working**
-- Verify API key is set in side menu
-- Check internet connection
-- Ensure API key has sufficient credits
-- Check console for error messages
-
-### **Performance Issues**
-- Switch to synthetic samples if real samples are slow
-- Reduce sample duration in code (currently 5 seconds)
-- Check available system memory
-- Close other audio applications
-
-## 🔒 **Permissions & Security**
-
-### **Required Entitlements**
-- `com.apple.security.device.midi`: MIDI device access
-- `com.apple.security.device.audio-input`: Audio input
-- `com.apple.security.device.audio-output`: Audio output
-- `com.apple.security.network.client`: OpenAI API calls
-- `com.apple.security.network.server`: Network services
-
-### **Data Privacy**
-- **OpenAI API Key**: Stored locally in UserDefaults
-- **No Data Collection**: App doesn't send personal data
-- **Local Processing**: All MIDI and audio processing is local
-- **Network**: Only for OpenAI song search requests
-
-## 🎓 **Learning Resources**
-
-### **Chord Progressions Included**
-- **Pop**: I-V-vi-IV, vi-IV-I-V, I-IV-V-vi
-- **Rock**: I-IV-V, I-V-vi-iii, IV-V-vi-iii
-- **Jazz**: ii-V-I, I-vi-ii-V
-- **Country**: I-V-ii-IV
-- **Blues**: I-IV-V
-
-### **Music Theory Features**
-- **Roman Numeral Notation**: Standard music theory format
-- **Chord Relationships**: Understanding key centers
-- **Progression Practice**: Common song patterns
-- **Real-time Feedback**: Immediate chord recognition
-
-## 🚀 **Future Enhancements**
-
-### **Planned Features**
-- **Recording**: Save and playback practice sessions
-- **Metronome**: Tempo control for practice
-- **Sheet Music**: Display notation for detected chords
-- **Custom Progressions**: User-defined practice patterns
-- **Statistics**: Track practice time and progress
-
-### **Audio Improvements**
-- **More Sample Libraries**: Additional piano sounds
-- **Effects**: Reverb, chorus, and other audio effects
-- **Multi-timbral**: Different instruments for different octaves
-- **Sample Editing**: Trim and adjust individual samples
-
-## 📄 **License**
-
-This project is open source and available under the MIT License.
-
-## 🤝 **Contributing**
-
-Contributions are welcome! Areas for improvement:
-- Additional chord detection algorithms
-- More sample library support
-- UI/UX enhancements
-- Performance optimizations
-- Bug fixes and testing
-
-## 💬 **Support**
-
-For issues or questions:
-1. Check the troubleshooting section above
-2. Review console output for error messages
-3. Open an issue in the project repository
-4. Include your macOS version and MIDI device model
+- **Favorites System**: Star and organize your favorite progressions
+- **Performance Voicings**: Get authentic left-hand suggestions
+- **Melody Notes**: Display main melody alongside chords
+- **Improved Layout**: Side-by-side chord progression and melody display
+- **Enhanced Persistence**: Automatic saving of favorites and preferences
 
 ---
 
-**Built with ❤️ using SwiftUI, CoreMIDI, and AVFoundation**
-
-*Transform your MIDI keyboard into a comprehensive piano learning tool with AI-powered assistance and real-time chord recognition.*
+**Song Chords** transforms your MIDI keyboard into an intelligent piano learning companion, combining real-time chord detection, AI-powered song search, and now a powerful favorites system for personalized practice sessions. Whether you're learning your first chord progression or mastering complex jazz voicings, Song Chords provides the tools and feedback you need to excel.

@@ -5,16 +5,22 @@ import Combine
 
 // MARK: - Data Structures
 
-struct Chord {
+struct Chord: Identifiable, Codable, Hashable {
+    let id = UUID()
     let name: String
     let notes: [String]
     let midiNotes: [Int]
+    let leftHandVoicing: [String]? // New: specific left-hand notes to play
+    let voicingDescription: String? // New: description of the voicing
 }
 
-struct ChordProgression {
+struct ChordProgression: Codable {
     let name: String
     let chords: [Chord]
     let chordProgressionNotation: String
+    let isPerformanceVoicing: Bool // New: distinguishes progression vs performance
+    let performanceNotes: String? // New: additional performance guidance
+    let melodyNotes: [String]? // New: melody notes for the song
 }
 
 class MIDIManager: NSObject, ObservableObject {
@@ -32,6 +38,7 @@ class MIDIManager: NSObject, ObservableObject {
     @Published var showProgressionMode = false
     @Published var successfullyPlayedChords: Set<Int> = [] // Track which chords were played successfully
     @Published var currentlyPlayingChordIndex: Int? = nil // Track which chord is currently being played
+    @Published var showPerformanceVoicings = false // Track whether to show progression or performance voicings
     @Published var searchQuery: String = ""
     @Published var isSearching: Bool = false
     @Published var searchResults: [ChordProgression] = []
@@ -40,10 +47,10 @@ class MIDIManager: NSObject, ObservableObject {
     private var midiClient: MIDIClientRef = 0
     private var inputPort: MIDIPortRef = 0
     private var audioEngine: AVAudioEngine
+    private var audioPlayerNode: AVAudioPlayerNode
     private var audioFormat: AVAudioFormat
-    private var activeNotePlayers: [UInt8: AVAudioPlayerNode] = [:]
-    private var noteBuffers: [UInt8: AVAudioPCMBuffer] = [:]
     private var sampleLibrary: [UInt8: AVAudioPCMBuffer] = [:]
+    private var activeNotePlayers: [UInt8: AVAudioPlayerNode] = [:]
     var isAudioReady = false
     
     // OpenAI API configuration
@@ -56,122 +63,118 @@ class MIDIManager: NSObject, ObservableObject {
     // Chord progression data
     private let commonProgressions: [ChordProgression] = [
         ChordProgression(name: "I-V-vi-IV (Pop Punk)", chords: [
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74]),
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76]),
-            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72])
-        ], chordProgressionNotation: "I-V-vi-IV"),
+            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67], leftHandVoicing: ["C", "G"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74], leftHandVoicing: ["G", "D"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76], leftHandVoicing: ["A", "E"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72], leftHandVoicing: ["F", "C"], voicingDescription: "Root + 5th in left hand")
+        ], chordProgressionNotation: "I-V-vi-IV", isPerformanceVoicing: true, performanceNotes: "Classic pop left-hand pattern: root + 5th for each chord", melodyNotes: ["C", "D", "E", "F", "G", "A", "B", "C"]),
+        
         ChordProgression(name: "vi-IV-I-V (Pop Ballad)", chords: [
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76]),
-            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72]),
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74])
-        ], chordProgressionNotation: "vi-IV-I-V"),
+            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76], leftHandVoicing: ["A", "E"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72], leftHandVoicing: ["F", "C"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67], leftHandVoicing: ["C", "G"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74], leftHandVoicing: ["G", "D"], voicingDescription: "Root + 5th in left hand")
+        ], chordProgressionNotation: "vi-IV-I-V", isPerformanceVoicing: true, performanceNotes: "Ballad style: gentle root + 5th pattern", melodyNotes: ["A", "B", "C", "D", "E", "F", "G", "A"]),
+        
         ChordProgression(name: "I-IV-V (Blues)", chords: [
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67]),
-            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74])
-        ], chordProgressionNotation: "I-IV-V"),
+            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67], leftHandVoicing: ["C", "G"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72], leftHandVoicing: ["F", "C"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74], leftHandVoicing: ["G", "D"], voicingDescription: "Root + 5th in left hand")
+        ], chordProgressionNotation: "I-IV-V", isPerformanceVoicing: true, performanceNotes: "Blues style: strong root + 5th with swing feel", melodyNotes: ["C", "D", "E", "F", "G", "A", "B", "C"]),
+        
         ChordProgression(name: "ii-V-I (Jazz)", chords: [
-            Chord(name: "Dm", notes: ["D", "F", "A"], midiNotes: [62, 65, 69]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74]),
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67])
-        ], chordProgressionNotation: "ii-V-I"),
-        ChordProgression(name: "I-vi-IV-V (50s Progression)", chords: [
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67]),
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76]),
-            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74])
-        ], chordProgressionNotation: "I-vi-IV-V"),
-        ChordProgression(name: "I-V-vi-iii (Pop Rock)", chords: [
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74]),
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76]),
-            Chord(name: "Em", notes: ["E", "G", "B"], midiNotes: [76, 79, 83])
-        ], chordProgressionNotation: "I-V-vi-iii"),
+            Chord(name: "Dm", notes: ["D", "F", "A"], midiNotes: [62, 65, 69], leftHandVoicing: ["D", "A"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74], leftHandVoicing: ["G", "D"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67], leftHandVoicing: ["C", "G"], voicingDescription: "Root + 5th in left hand")
+        ], chordProgressionNotation: "ii-V-I", isPerformanceVoicing: true, performanceNotes: "Jazz style: root + 5th with optional 7th extensions", melodyNotes: ["D", "E", "F", "G", "A", "B", "C", "D"]),
+        
+        ChordProgression(name: "I-vi-IV-V (50s)", chords: [
+            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67], leftHandVoicing: ["C", "G"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76], leftHandVoicing: ["A", "E"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72], leftHandVoicing: ["F", "C"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74], leftHandVoicing: ["G", "D"], voicingDescription: "Root + 5th in left hand")
+        ], chordProgressionNotation: "I-vi-IV-V", isPerformanceVoicing: true, performanceNotes: "50s style: steady root + 5th pattern", melodyNotes: ["C", "D", "E", "F", "G", "A", "B", "C"]),
+        
+        ChordProgression(name: "I-V-vi-iii (Rock)", chords: [
+            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67], leftHandVoicing: ["C", "G"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74], leftHandVoicing: ["G", "D"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76], leftHandVoicing: ["A", "E"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "Em", notes: ["E", "G", "B"], midiNotes: [64, 67, 71], leftHandVoicing: ["E", "B"], voicingDescription: "Root + 5th in left hand")
+        ], chordProgressionNotation: "I-V-vi-iii", isPerformanceVoicing: true, performanceNotes: "Rock style: driving root + 5th pattern", melodyNotes: ["C", "D", "E", "F", "G", "A", "B", "C"]),
+        
         ChordProgression(name: "vi-V-IV-III (Minor Pop)", chords: [
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74]),
-            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72]),
-            Chord(name: "E", notes: ["E", "G#", "B"], midiNotes: [76, 80, 83])
-        ], chordProgressionNotation: "vi-V-IV-III"),
-        ChordProgression(name: "I-IV-vi-V (Pop Alternative)", chords: [
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67]),
-            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72]),
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74])
-        ], chordProgressionNotation: "I-IV-vi-V"),
+            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76], leftHandVoicing: ["A", "E"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74], leftHandVoicing: ["G", "D"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72], leftHandVoicing: ["F", "C"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "E", notes: ["E", "G#", "B"], midiNotes: [64, 68, 71], leftHandVoicing: ["E", "B"], voicingDescription: "Root + 5th in left hand")
+        ], chordProgressionNotation: "vi-V-IV-III", isPerformanceVoicing: true, performanceNotes: "Minor pop: moody root + 5th pattern", melodyNotes: ["A", "B", "C", "D", "E", "F", "G", "A"]),
+        
+        ChordProgression(name: "I-IV-vi-V (Alternative)", chords: [
+            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67], leftHandVoicing: ["C", "G"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72], leftHandVoicing: ["F", "C"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76], leftHandVoicing: ["A", "E"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74], leftHandVoicing: ["G", "D"], voicingDescription: "Root + 5th in left hand")
+        ], chordProgressionNotation: "I-IV-vi-V", isPerformanceVoicing: true, performanceNotes: "Alternative style: varied root + 5th pattern", melodyNotes: ["C", "D", "E", "F", "G", "A", "B", "C"]),
+        
         ChordProgression(name: "ii-vi-V-I (Jazz Standard)", chords: [
-            Chord(name: "Dm", notes: ["D", "F", "A"], midiNotes: [62, 65, 69]),
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74]),
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67])
-        ], chordProgressionNotation: "ii-vi-V-I"),
+            Chord(name: "Dm", notes: ["D", "F", "A"], midiNotes: [62, 65, 69], leftHandVoicing: ["D", "A"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76], leftHandVoicing: ["A", "E"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74], leftHandVoicing: ["G", "D"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67], leftHandVoicing: ["C", "G"], voicingDescription: "Root + 5th in left hand")
+        ], chordProgressionNotation: "ii-vi-V-I", isPerformanceVoicing: true, performanceNotes: "Jazz standard: sophisticated root + 5th with extensions", melodyNotes: ["D", "E", "F", "G", "A", "B", "C", "D"]),
+        
         ChordProgression(name: "I-V-ii-IV (Country)", chords: [
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74]),
-            Chord(name: "Dm", notes: ["D", "F", "A"], midiNotes: [62, 65, 69]),
-            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72])
-        ], chordProgressionNotation: "I-V-ii-IV"),
+            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67], leftHandVoicing: ["C", "G"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74], leftHandVoicing: ["G", "D"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "Dm", notes: ["D", "F", "A"], midiNotes: [62, 65, 69], leftHandVoicing: ["D", "A"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72], leftHandVoicing: ["F", "C"], voicingDescription: "Root + 5th in left hand")
+        ], chordProgressionNotation: "I-V-ii-IV", isPerformanceVoicing: true, performanceNotes: "Country style: steady root + 5th with twang", melodyNotes: ["C", "D", "E", "F", "G", "A", "B", "C"]),
+        
         ChordProgression(name: "vi-iii-IV-I (Pop Minor)", chords: [
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76]),
-            Chord(name: "Em", notes: ["E", "G", "B"], midiNotes: [76, 79, 83]),
-            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72]),
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67])
-        ], chordProgressionNotation: "vi-iii-IV-I"),
+            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76], leftHandVoicing: ["A", "E"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "Em", notes: ["E", "G", "B"], midiNotes: [64, 67, 71], leftHandVoicing: ["E", "B"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72], leftHandVoicing: ["F", "C"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67], leftHandVoicing: ["C", "G"], voicingDescription: "Root + 5th in left hand")
+        ], chordProgressionNotation: "vi-iii-IV-I", isPerformanceVoicing: true, performanceNotes: "Pop minor: emotional root + 5th pattern", melodyNotes: ["A", "B", "C", "D", "E", "F", "G", "A"]),
+        
         ChordProgression(name: "I-vi-ii-V (Jazz Pop)", chords: [
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67]),
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76]),
-            Chord(name: "Dm", notes: ["D", "F", "A"], midiNotes: [62, 65, 69]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74])
-        ], chordProgressionNotation: "I-vi-ii-V"),
+            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67], leftHandVoicing: ["C", "G"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76], leftHandVoicing: ["A", "E"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "Dm", notes: ["D", "F", "A"], midiNotes: [62, 65, 69], leftHandVoicing: ["D", "A"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74], leftHandVoicing: ["G", "D"], voicingDescription: "Root + 5th in left hand")
+        ], chordProgressionNotation: "I-vi-ii-V", isPerformanceVoicing: true, performanceNotes: "Jazz pop: smooth root + 5th with jazz feel", melodyNotes: ["C", "D", "E", "F", "G", "A", "B", "C"]),
+        
         ChordProgression(name: "IV-V-vi-iii (Pop Rock)", chords: [
-            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74]),
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76]),
-            Chord(name: "Em", notes: ["E", "G", "B"], midiNotes: [76, 79, 83])
-        ], chordProgressionNotation: "IV-V-vi-iii"),
+            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72], leftHandVoicing: ["F", "C"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74], leftHandVoicing: ["G", "D"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76], leftHandVoicing: ["A", "E"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "Em", notes: ["E", "G", "B"], midiNotes: [64, 67, 71], leftHandVoicing: ["E", "B"], voicingDescription: "Root + 5th in left hand")
+        ], chordProgressionNotation: "IV-V-vi-iii", isPerformanceVoicing: true, performanceNotes: "Pop rock: energetic root + 5th pattern", melodyNotes: ["F", "G", "A", "B", "C", "D", "E", "F"]),
+        
         ChordProgression(name: "I-IV-V-vi (Pop Major)", chords: [
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67]),
-            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74]),
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76])
-        ], chordProgressionNotation: "I-IV-V-vi"),
-        ChordProgression(name: "vi-IV-I-V (Pop Minor)", chords: [
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76]),
-            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72]),
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74])
-        ], chordProgressionNotation: "vi-IV-I-V"),
-        ChordProgression(name: "I-V-vi-IV (Pop Rock)", chords: [
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74]),
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76]),
-            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72])
-        ], chordProgressionNotation: "I-V-vi-IV"),
-        ChordProgression(name: "ii-V-I-vi (Jazz Pop)", chords: [
-            Chord(name: "Dm", notes: ["D", "F", "A"], midiNotes: [62, 65, 69]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74]),
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67]),
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76])
-        ], chordProgressionNotation: "ii-V-I-vi"),
-        ChordProgression(name: "I-vi-IV-V (Pop Classic)", chords: [
-            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67]),
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76]),
-            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74])
-        ], chordProgressionNotation: "I-vi-IV-V"),
-        ChordProgression(name: "vi-V-IV-III (Pop Minor)", chords: [
-            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76]),
-            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74]),
-            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72]),
-            Chord(name: "E", notes: ["E", "G#", "B"], midiNotes: [76, 80, 83])
-        ], chordProgressionNotation: "vi-V-IV-III")
+            Chord(name: "C", notes: ["C", "E", "G"], midiNotes: [60, 64, 67], leftHandVoicing: ["C", "G"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "F", notes: ["F", "A", "C"], midiNotes: [65, 69, 72], leftHandVoicing: ["F", "C"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "G", notes: ["G", "B", "D"], midiNotes: [67, 71, 74], leftHandVoicing: ["G", "D"], voicingDescription: "Root + 5th in left hand"),
+            Chord(name: "Am", notes: ["A", "C", "E"], midiNotes: [69, 72, 76], leftHandVoicing: ["A", "E"], voicingDescription: "Root + 5th in left hand")
+        ], chordProgressionNotation: "I-IV-V-vi", isPerformanceVoicing: true, performanceNotes: "Pop major: bright root + 5th pattern", melodyNotes: ["C", "D", "E", "F", "G", "A", "B", "C"])
     ]
+    
+    // Favorites management
+    @Published var favoriteProgressions: [ChordProgression] = []
+    @Published var favoriteSongNames: [String: [String]] = [:] // Track song names for each progression notation
+    
+    // Audio cleanup and performance
+    private var lastCleanupTime: Date = Date()
+    private let cleanupInterval: TimeInterval = 5.0 // Clean up every 5 seconds
+    
+    // Note state tracking to prevent overlapping notes
+    private var noteStates: [UInt8: Bool] = [:] // Track if a note is currently pressed
+    private var noteStartTimes: [UInt8: Date] = [:] // Track when each note started
     
     override init() {
         // Initialize audio engine and format
         audioEngine = AVAudioEngine()
+        audioPlayerNode = AVAudioPlayerNode()
         audioFormat = AVAudioFormat(standardFormatWithSampleRate: 44100, channels: 1)!
         
         super.init()
@@ -192,17 +195,19 @@ class MIDIManager: NSObject, ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
             self.refreshMIDIDevices()
         }
+        
+        // Load favorites
+        loadFavorites()
     }
     
     private func setupAudioEngine() {
         // Don't create a new audio engine - use the existing one from init()
         
         // Create a player node for audio output
-        let playerNode = AVAudioPlayerNode()
-        audioEngine.attach(playerNode)
+        audioEngine.attach(audioPlayerNode)
         
         // Connect the player node to the main mixer (output)
-        audioEngine.connect(playerNode, to: audioEngine.mainMixerNode, format: audioFormat)
+        audioEngine.connect(audioPlayerNode, to: audioEngine.mainMixerNode, format: audioFormat)
         
         // Prepare the audio engine
         audioEngine.prepare()
@@ -239,6 +244,14 @@ class MIDIManager: NSObject, ObservableObject {
         createPlaceholderSamples()
         isAudioReady = true
         audioStatus = "Synthetic piano samples loaded (\(sampleLibrary.count) notes)"
+    }
+    
+    func showProgressionView() {
+        showPerformanceVoicings = false
+    }
+    
+    func showPerformanceView() {
+        showPerformanceVoicings = true
     }
     
     func switchToRealPianoSamples() {
@@ -633,6 +646,16 @@ class MIDIManager: NSObject, ObservableObject {
     func handleNoteOn(note: UInt8, velocity: UInt8) {
         let noteName = midiNoteToName(note)
         
+        // Check if note is already playing to prevent overlapping
+        if noteStates[note] == true {
+            print("Note \(note) is already playing, ignoring duplicate note-on")
+            return
+        }
+        
+        // Mark note as pressed
+        noteStates[note] = true
+        noteStartTimes[note] = Date()
+        
         DispatchQueue.main.async {
             if !self.activeNotes.contains(noteName) {
                 self.activeNotes.append(noteName)
@@ -648,6 +671,16 @@ class MIDIManager: NSObject, ObservableObject {
     
     func handleNoteOff(note: UInt8) {
         let noteName = midiNoteToName(note)
+        
+        // Check if note was actually pressed
+        guard noteStates[note] == true else {
+            print("Note \(note) was not pressed, ignoring note-off")
+            return
+        }
+        
+        // Mark note as released
+        noteStates[note] = false
+        noteStartTimes.removeValue(forKey: note)
         
         DispatchQueue.main.async {
             self.activeNotes.removeAll { $0 == noteName }
@@ -670,8 +703,14 @@ class MIDIManager: NSObject, ObservableObject {
     private func startNote(note: UInt8, velocity: UInt8) {
         print("Starting note \(note) with velocity \(velocity)")
         
-        // Stop the note if it's already playing
-        stopNote(note: note)
+        // Immediately stop and clean up any existing note player for this note
+        if let existingPlayer = activeNotePlayers[note] {
+            // Stop and detach immediately
+            existingPlayer.stop()
+            audioEngine.detach(existingPlayer)
+            activeNotePlayers.removeValue(forKey: note)
+            print("Existing note \(note) stopped immediately")
+        }
         
         guard let sampleBuffer = sampleLibrary[note] else {
             print("No sample found for note \(note)")
@@ -692,31 +731,58 @@ class MIDIManager: NSObject, ObservableObject {
         // Store the player
         activeNotePlayers[note] = notePlayer
         
-        // Start playing the note
-        notePlayer.play()
-        
-        // Schedule the buffer to play once (no looping needed for long samples)
-        notePlayer.scheduleBuffer(sampleBuffer) {
-            // When buffer completes, remove the player
+        // Schedule the buffer to play once with immediate start and no queuing
+        notePlayer.scheduleBuffer(sampleBuffer, at: nil, options: .interrupts, completionHandler: {
+            // When buffer completes, clean up the player immediately
             DispatchQueue.main.async {
-                self.activeNotePlayers.removeValue(forKey: note)
-                self.audioEngine.detach(notePlayer)
+                // Only clean up if this is still the current player for this note
+                if self.activeNotePlayers[note] === notePlayer {
+                    // Clean up immediately without delays
+                    notePlayer.stop()
+                    self.audioEngine.detach(notePlayer)
+                    self.activeNotePlayers.removeValue(forKey: note)
+                    print("Note \(note) completed and cleaned up immediately")
+                }
             }
-        }
+        })
+        
+        // Start playing immediately
+        notePlayer.play()
     }
     
     private func stopNote(note: UInt8) {
         guard let player = activeNotePlayers[note] else { return }
         
-        // Fade out the note smoothly instead of stopping abruptly
-        player.volume = 0.0
+        // Stop the note IMMEDIATELY when key is released
+        player.stop()
+        audioEngine.detach(player)
+        activeNotePlayers.removeValue(forKey: note)
+        print("Note \(note) stopped IMMEDIATELY")
         
-        // Schedule a stop after a short fade
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
-            player.stop()
-            self.audioEngine.detach(player)
-            self.activeNotePlayers.removeValue(forKey: note)
+        // Also ensure the note state is properly cleared
+        noteStates[note] = false
+        noteStartTimes.removeValue(forKey: note)
+    }
+    
+    private func checkAndCleanupAudioNodes() {
+        let now = Date()
+        if now.timeIntervalSince(lastCleanupTime) > cleanupInterval {
+            cleanupAudioNodes()
+            lastCleanupTime = now
         }
+    }
+    
+    private func cleanupAudioNodes() {
+        // Immediate cleanup of any orphaned nodes
+        let currentPlayers = activeNotePlayers
+        for (note, player) in currentPlayers {
+            // Force stop and detach any players that might be stuck
+            player.stop()
+            audioEngine.detach(player)
+            activeNotePlayers.removeValue(forKey: note)
+        }
+        
+        print("Audio cleanup completed. Active players: \(activeNotePlayers.count)")
     }
     
     private func updateChordDetection() {
@@ -726,28 +792,55 @@ class MIDIManager: NSObject, ObservableObject {
                 self.chordType = ""
                 self.currentlyPlayingChordIndex = nil
             }
+            
+            // If no notes are active, ensure ALL audio players are stopped
+            if activeNotes.isEmpty {
+                forceStopAllNotes()
+            }
+            
             return
         }
         
+        print("Active notes: \(activeNotes)")
+        
         // Convert note names to MIDI note numbers for analysis
         let midiNotes = activeNotes.compactMap { noteName -> Int? in
-            return noteNameToMIDI(noteName)
+            let midiNote = noteNameToMIDI(noteName)
+            print("Converting \(noteName) to MIDI: \(midiNote ?? -1)")
+            return midiNote
         }.sorted()
+        
+        print("MIDI notes: \(midiNotes)")
         
         guard midiNotes.count >= 2 else { return }
         
         // Analyze the chord
         let (chordName, chordTypeName) = analyzeChord(midiNotes: midiNotes)
         
+        print("Chord analysis result: \(chordName) - \(chordTypeName)")
+        
         DispatchQueue.main.async {
             self.currentChord = chordName
             self.chordType = chordTypeName
             
-            // Check progression progress if in progression mode
-            if self.showProgressionMode {
+            // Always check progression progress for highlighting when there's a current progression
+            if self.currentProgression != nil {
                 self.checkProgressionProgress()
             }
         }
+    }
+    
+    private func forceStopAllNotes() {
+        print("Force stopping all notes - no active notes detected")
+        let currentPlayers = activeNotePlayers
+        for (note, player) in currentPlayers {
+            player.stop()
+            audioEngine.detach(player)
+            activeNotePlayers.removeValue(forKey: note)
+            noteStates[note] = false
+            noteStartTimes.removeValue(forKey: note)
+        }
+        print("All notes force stopped. Active players: \(activeNotePlayers.count)")
     }
     
     private func noteNameToMIDI(_ noteName: String) -> Int? {
@@ -780,9 +873,14 @@ class MIDIManager: NSObject, ObservableObject {
         // Normalize all notes to the same octave for analysis
         let normalizedNotes = midiNotes.map { $0 % 12 }.sorted()
         
+        print("Normalized notes: \(normalizedNotes)")
+        print("Note names for normalized notes: \(normalizedNotes.map { noteNames[$0] })")
+        
         // Find the most likely root note using music theory principles
         let primaryChord = findPrimaryChord(normalizedNotes: normalizedNotes, noteNames: noteNames)
         let alternativeInterpretations = findAlternativeInterpretations(normalizedNotes: normalizedNotes, noteNames: noteNames)
+        
+        print("Primary chord: \(primaryChord.name) - \(primaryChord.type)")
         
         // Create a description that shows both the primary chord and alternatives
         let description = alternativeInterpretations.isEmpty ? 
@@ -793,111 +891,143 @@ class MIDIManager: NSObject, ObservableObject {
     }
     
     private func findPrimaryChord(normalizedNotes: [Int], noteNames: [String]) -> (name: String, type: String) {
+        print("🔍 findPrimaryChord called with normalizedNotes: \(normalizedNotes)")
+        print("🔍 Note names: \(normalizedNotes.map { noteNames[$0] })")
+        
         // For triads, prioritize the most common root positions
         if normalizedNotes.count == 3 {
+            print("🔍 Processing 3-note chord...")
+            
             // Check for minor triad (most common for A-C-E)
             if normalizedNotes == [0, 3, 7] { // C-Eb-G
+                print("🔍 Found Cm (Minor)")
                 return ("Cm", "Minor")
             }
             if normalizedNotes == [1, 4, 8] { // C#-E-G#
+                print("🔍 Found C#m (Minor)")
                 return ("C#m", "Minor")
             }
             if normalizedNotes == [2, 5, 9] { // D-F-A
+                print("🔍 Found Dm (Minor)")
                 return ("Dm", "Minor")
             }
             if normalizedNotes == [3, 6, 10] { // D#-F#-A#
+                print("🔍 Found D#m (Minor)")
                 return ("D#m", "Minor")
             }
             if normalizedNotes == [4, 7, 11] { // E-G-B
+                print("🔍 Found Em (Minor)")
                 return ("Em", "Minor")
             }
             if normalizedNotes == [5, 8, 0] { // F-A-C
+                print("🔍 Found F (Major)")
                 return ("F", "Major")
             }
             if normalizedNotes == [6, 9, 1] { // F#-A#-C#
+                print("🔍 Found F# (Major)")
                 return ("F#", "Major")
             }
-            if normalizedNotes == [7, 10, 2] { // G-B-D
-                return ("G", "Major")
+            if normalizedNotes == [7, 10, 2] { // G-Bb-D (not G-B-D!)
+                print("🔍 Found Gm (Minor)")
+                return ("Gm", "Minor")
             }
-            if normalizedNotes == [8, 11, 3] { // G#-C-D#
-                return ("G#", "Major")
+            if normalizedNotes == [8, 11, 3] { // G#-B-D#
+                print("🔍 Found G#m (Minor)")
+                return ("G#m", "Minor")
             }
             if normalizedNotes == [9, 0, 4] { // A-C-E
+                print("🔍 Found Am (Minor)")
                 return ("Am", "Minor")
             }
             if normalizedNotes == [10, 1, 5] { // A#-C#-F
+                print("🔍 Found A#m (Minor)")
                 return ("A#m", "Minor")
             }
             if normalizedNotes == [11, 2, 6] { // B-D-F#
+                print("🔍 Found Bm (Minor)")
                 return ("Bm", "Minor")
             }
             
             // Check for major triads
             if normalizedNotes == [0, 4, 7] { // C-E-G
+                print("🔍 Found C (Major)")
                 return ("C", "Major")
             }
             if normalizedNotes == [1, 5, 8] { // C#-F-G#
+                print("🔍 Found C# (Major)")
                 return ("C#", "Major")
             }
             if normalizedNotes == [2, 6, 9] { // D-F#-A
+                print("🔍 Found D (Major)")
                 return ("D", "Major")
             }
             if normalizedNotes == [3, 7, 10] { // D#-G-A#
+                print("🔍 Found D# (Major)")
                 return ("D#", "Major")
             }
             if normalizedNotes == [4, 8, 11] { // E-G#-B
+                print("🔍 Found E (Major)")
                 return ("E", "Major")
             }
             if normalizedNotes == [5, 9, 0] { // F-A-C
+                print("🔍 Found F (Major)")
                 return ("F", "Major")
             }
             if normalizedNotes == [6, 10, 1] { // F#-A#-C#
+                print("🔍 Found F# (Major)")
                 return ("F#", "Major")
             }
             if normalizedNotes == [7, 11, 2] { // G-B-D
+                print("🔍 Found G (Major) - SUCCESS!")
                 return ("G", "Major")
             }
             if normalizedNotes == [8, 0, 3] { // G#-C-D#
+                print("🔍 Found G# (Major)")
                 return ("G#", "Major")
             }
             if normalizedNotes == [9, 1, 4] { // A-C#-E
+                print("🔍 Found A (Major)")
                 return ("A", "Major")
             }
             if normalizedNotes == [10, 2, 5] { // A#-D-F
+                print("🔍 Found A# (Major)")
                 return ("A#", "Major")
             }
             if normalizedNotes == [11, 3, 6] { // B-D#-F#
+                print("🔍 Found B (Major)")
                 return ("B", "Major")
             }
+            
+            print("🔍 No specific triad pattern found, falling back to interval analysis...")
         }
         
         // For other chord types, use the first note as root (fallback)
         let rootNote = noteNames[normalizedNotes[0]]
         let intervals = normalizedNotes.map { ($0 - normalizedNotes[0] + 12) % 12 }
         
+        print("🔍 Fallback analysis - rootNote: \(rootNote), intervals: \(intervals)")
+        
         // Check for common chord patterns
         if intervals == [0, 4, 7] {
+            print("🔍 Fallback found Major chord: \(rootNote)")
             return ("\(rootNote)", "Major")
         }
         if intervals == [0, 3, 7] {
+            print("🔍 Fallback found Minor chord: \(rootNote)m")
             return ("\(rootNote)m", "Minor")
         }
         if intervals == [0, 4, 8] {
+            print("🔍 Fallback found Augmented chord: \(rootNote)aug")
             return ("\(rootNote)aug", "Augmented")
         }
         if intervals == [0, 3, 6] {
+            print("🔍 Fallback found Diminished chord: \(rootNote)dim")
             return ("\(rootNote)dim", "Diminished")
-        }
-        if intervals == [0, 4, 9] {
-            return ("\(rootNote)6", "Major 6th")
-        }
-        if intervals == [0, 3, 9] {
-            return ("\(rootNote)m6", "Minor 6th")
         }
         
         // If no specific pattern, show as cluster
         let noteNamesList = normalizedNotes.map { noteNames[$0] }.joined(separator: "-")
+        print("🔍 No pattern found, showing as cluster: \(noteNamesList)")
         return (noteNamesList, "Cluster")
     }
     
@@ -1013,16 +1143,24 @@ class MIDIManager: NSObject, ObservableObject {
                 }
             }
             return noteName
-        })
+        }.filter { !$0.isEmpty })
+        
+        print("Normalized active notes: \(currentActiveNotes)")
         
         DispatchQueue.main.async {
             var matchedAChord = false
             
+            print("Checking progression progress...")
+            print("Current active notes: \(currentActiveNotes)")
+            print("Current progression: \(progression.name)")
+            
             // First, check if we're playing any chord from the progression
             for (index, chord) in progression.chords.enumerated() {
                 let targetNotes = Set(chord.notes)
+                print("Chord \(index) (\(chord.name)): \(targetNotes)")
                 
                 if currentActiveNotes == targetNotes {
+                    print("MATCH! Setting currentlyPlayingChordIndex to \(index)")
                     self.currentlyPlayingChordIndex = index
                     matchedAChord = true
                     
@@ -1042,6 +1180,7 @@ class MIDIManager: NSObject, ObservableObject {
             }
             
             if !matchedAChord {
+                print("No chord match found, setting currentlyPlayingChordIndex to nil")
                 self.currentlyPlayingChordIndex = nil // No chord in progression is currently being played
             }
         }
@@ -1088,7 +1227,7 @@ class MIDIManager: NSObject, ObservableObject {
         print("Using API key: \(String(storedKey.prefix(8)))...")
         
         let prompt = """
-        You are a music theory expert. For the song "\(searchQuery)", provide ONLY a valid JSON object with the chord progression.
+        You are a music theory expert and professional pianist. For the song "\(searchQuery)", provide ONLY a valid JSON object with BOTH the chord progression AND the specific left-hand voicings that pianists actually play in recordings, PLUS the main melody notes.
 
         IMPORTANT: Return ONLY the JSON object, no other text, no explanations, no markdown formatting.
 
@@ -1099,14 +1238,19 @@ class MIDIManager: NSObject, ObservableObject {
             {
               "name": "Em",
               "notes": ["E", "G", "B"],
-              "midiNotes": [64, 67, 71]
+              "midiNotes": [64, 67, 71],
+              "leftHandVoicing": ["E", "B"],
+              "voicingDescription": "Root + 5th in left hand"
             },
             {
               "name": "G",
               "notes": ["G", "B", "D"],
-              "midiNotes": [67, 71, 74]
+              "midiNotes": [67, 71, 74],
+              "leftHandVoicing": ["G", "D"],
+              "voicingDescription": "Root + 5th in left hand"
             }
-          ]
+          ],
+          "melodyNotes": ["E", "G", "A", "B", "D", "E", "G", "A"]
         }
 
         Rules:
@@ -1114,6 +1258,11 @@ class MIDIManager: NSObject, ObservableObject {
         - Include 4-8 chords for the main progression
         - Each chord must have exactly 3 notes (triads)
         - midiNotes should be the actual MIDI note numbers (60 = middle C)
+        - leftHandVoicing should be the specific 2-3 notes pianists play in their left hand
+        - Common left-hand patterns: ["Root", "5th"] or ["Root", "5th", "Octave"] or ["Root", "3rd"]
+        - voicingDescription should explain the left-hand pattern (e.g., "Root + 5th", "Root + 3rd", "Root + 5th + Octave")
+        - melodyNotes should be the main melody line notes (8-16 notes, use standard note names like C, D, E, F, G, A, B)
+        - Focus on what's actually played in recordings, not just the theoretical progression
         - Return ONLY the JSON, nothing else
         """
         
@@ -1275,17 +1424,17 @@ class MIDIManager: NSObject, ObservableObject {
             let json = try JSONSerialization.jsonObject(with: data)
             print("Successfully parsed chord data JSON: \(json)")
             
-            guard let jsonDict = json as? [String: Any] else {
+            guard let chordData = json as? [String: Any] else {
                 print("Chord data JSON is not a dictionary")
                 return nil
             }
             
-            guard let name = jsonDict["name"] as? String else {
+            guard let name = chordData["name"] as? String else {
                 print("Missing or invalid 'name' field")
                 return nil
             }
             
-            guard let chordsArray = jsonDict["chords"] as? [[String: Any]] else {
+            guard let chordsArray = chordData["chords"] as? [[String: Any]] else {
                 print("Missing or invalid 'chords' field")
                 return nil
             }
@@ -1312,9 +1461,15 @@ class MIDIManager: NSObject, ObservableObject {
                     continue
                 }
                 
-                let chord = Chord(name: chordName, notes: notesArray, midiNotes: midiNotesArray)
+                let chord = Chord(
+                    name: chordName, 
+                    notes: notesArray, 
+                    midiNotes: midiNotesArray,
+                    leftHandVoicing: chordDict["leftHandVoicing"] as? [String],
+                    voicingDescription: chordDict["voicingDescription"] as? String
+                )
                 chords.append(chord)
-                print("Successfully created chord: \(chordName) with notes: \(notesArray)")
+                print("Successfully created chord: \(chordName) with notes: \(notesArray) and left-hand voicing: \(chordDict["leftHandVoicing"] ?? "none")")
             }
             
             guard !chords.isEmpty else {
@@ -1322,7 +1477,14 @@ class MIDIManager: NSObject, ObservableObject {
                 return nil
             }
             
-            let progression = ChordProgression(name: name, chords: chords, chordProgressionNotation: generateChordProgressionNotation(chords))
+            let progression = ChordProgression(
+                name: name, 
+                chords: chords, 
+                chordProgressionNotation: generateChordProgressionNotation(chords),
+                isPerformanceVoicing: true,
+                performanceNotes: "Performance voicings from AI analysis",
+                melodyNotes: chordData["melodyNotes"] as? [String]
+            )
             print("Successfully created progression: \(name) with \(chords.count) chords")
             return progression
             
@@ -1361,6 +1523,54 @@ class MIDIManager: NSObject, ObservableObject {
         
         if midiClient != 0 {
             MIDIClientDispose(midiClient)
+        }
+    }
+    
+    // MARK: - Favorites Management
+    
+    func toggleFavorite(for progression: ChordProgression) {
+        if let index = favoriteProgressions.firstIndex(where: { $0.chordProgressionNotation == progression.chordProgressionNotation }) {
+            favoriteProgressions.remove(at: index)
+            favoriteSongNames.removeValue(forKey: progression.chordProgressionNotation)
+            print("Removed from favorites: \(progression.chordProgressionNotation)")
+        } else {
+            favoriteProgressions.append(progression)
+            // Add song name to the list for this progression
+            if favoriteSongNames[progression.chordProgressionNotation] == nil {
+                favoriteSongNames[progression.chordProgressionNotation] = []
+            }
+            favoriteSongNames[progression.chordProgressionNotation]?.append(progression.name)
+            print("Added to favorites: \(progression.chordProgressionNotation)")
+        }
+        saveFavorites()
+    }
+    
+    func isFavorite(_ progression: ChordProgression) -> Bool {
+        return favoriteProgressions.contains { $0.chordProgressionNotation == progression.chordProgressionNotation }
+    }
+    
+    private func saveFavorites() {
+        if let encoded = try? JSONEncoder().encode(favoriteProgressions) {
+            UserDefaults.standard.set(encoded, forKey: "favoriteProgressions")
+        }
+        if let encodedSongNames = try? JSONEncoder().encode(favoriteSongNames) {
+            UserDefaults.standard.set(encodedSongNames, forKey: "favoriteSongNames")
+        }
+        print("Favorites saved.")
+    }
+    
+    private func loadFavorites() {
+        if let savedProgressions = UserDefaults.standard.data(forKey: "favoriteProgressions") {
+            if let decodedProgressions = try? JSONDecoder().decode([ChordProgression].self, from: savedProgressions) {
+                self.favoriteProgressions = decodedProgressions
+                print("Favorites loaded: \(decodedProgressions.count) progressions.")
+            }
+        }
+        if let savedSongNames = UserDefaults.standard.data(forKey: "favoriteSongNames") {
+            if let decodedSongNames = try? JSONDecoder().decode([String: [String]].self, from: savedSongNames) {
+                self.favoriteSongNames = decodedSongNames
+                print("Song names loaded for favorites.")
+            }
         }
     }
 }
